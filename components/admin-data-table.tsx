@@ -13,7 +13,7 @@ type AdminDataTableProps = {
   onRowDelete?: (row: string[]) => void
 }
 
-const statusValues = new Set(['activo', 'matriculado', 'exitoso', 'resuelta', 'pendiente', 'en revisión', 'en revision', 'inactivo', 'rechazado', 'ausente', 'borrador'])
+const statusValues = new Set(['activo', 'activa', 'matriculado', 'exitoso', 'resuelta', 'pendiente', 'en revisión', 'en revision', 'inactivo', 'rechazado', 'ausente', 'borrador', 'mantenimiento', 'programado', 'programada', 'cerrado', 'cerrada', 'finalizada', 'aprobada', 'publicado', 'publicada', 'abierta', 'por revisar', 'respondida', 'en seguimiento', 'vencido', 'pausada'])
 const pageSize = 4
 
 export default function AdminDataTable({ columns, rows, rowActionLabel, onRowAction, onRowEdit, onRowDelete }: AdminDataTableProps) {

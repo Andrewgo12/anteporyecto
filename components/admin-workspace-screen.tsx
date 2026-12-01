@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Activity, BookOpen, Check, ClipboardCheck, GraduationCap, Layers3, Plus, ShieldCheck, Users } from 'lucide-react'
 import AdminDataTable from '@/components/admin-data-table'
+import { additionalAdminForms, additionalAdminModules } from '@/components/additional-admin-modules'
 import InteractionDialog, { type DialogSpec } from '@/components/interaction-dialog'
 
 type AdminView = {
@@ -155,7 +156,7 @@ const fieldColumns: Record<string, Record<string, number>> = {
   'P-31': { 'Nombre completo': 0, 'Correo institucional': 1, Ámbito: 2, Estado: 3 },
 }
 
-const crudViewIds = new Set(Object.keys(fieldColumns))
+const crudViewIds = new Set([...Object.keys(fieldColumns), ...Object.keys(additionalAdminModules)])
 const viewDefaults: Record<string, string[]> = {
   'P-23': ['', '', '', 'Activo', 'Sin acceso'],
   'P-24': ['', '', '', '', ''],
@@ -174,18 +175,42 @@ const moduleCopy: Record<string, { eyebrow: string; note: string; metrics: [stri
   'P-31': { eyebrow: 'PERMISOS ADMINISTRATIVOS', note: 'Asigna el alcance institucional apropiado a cada persona autorizada.', metrics: [['Perfiles activos', 'Activo', 'mint'], ['Ámbitos', 'scopes', 'blue'], ['Por aprobar', 'Pendiente', 'amber']] },
 }
 
+function columnsForView(id: string) {
+  return views[id] ?? additionalAdminModules[id]
+}
+
+function fieldsForView(id: string) {
+  return formByView[id] ?? additionalAdminForms[id]
+}
+
+function fieldMappingForView(id: string) {
+  if (fieldColumns[id]) return fieldColumns[id]
+  const fields = additionalAdminModules[id]?.fields ?? []
+  return Object.fromEntries(fields.map((field, index) => [field.label, index]))
+}
+
 function rowFromValues(id: string, values: Record<string, string>, existing?: string[]) {
-  const mapping = fieldColumns[id] ?? {}
-  const columnByIndex = Object.fromEntries(Object.entries(mapping).map(([label, index]) => [index, values[label] ?? existing?.[index] ?? '']))
-  return views[id].columns.map((_, index) => columnByIndex[index] ?? existing?.[index] ?? viewDefaults[id]?.[index] ?? '')
+  const mapping = fieldMappingForView(id)
+  const columnByIndex = Object.fromEntries(Object.entries(mapping).map(([label, index]) => {
+    const value = values[label] ?? existing?.[index] ?? ''
+    const field = additionalAdminModules[id]?.fields.find((item) => item.label === label)
+    return [index, field?.type === 'datetime-local' ? value.replace('T', ' ') : value]
+  }))
+  return columnsForView(id).columns.map((_, index) => columnByIndex[index] ?? existing?.[index] ?? viewDefaults[id]?.[index] ?? '')
 }
 
 function AdminModuleOverview({ id, rows }: { id: string; rows: string[][] }) {
   const config = moduleCopy[id]
-  if (!config) return null
+  const isAdditionalModule = Boolean(additionalAdminModules[id])
+  if (!config && !isAdditionalModule) return null
+  const eyebrow = config?.eyebrow ?? 'GESTIÓN ADMINISTRATIVA'
+  const note = config?.note ?? additionalAdminModules[id].description
+  const metrics = config?.metrics ?? [['Registros', 'total', 'blue'], ['Estados activos', 'active', 'mint'], ['Valores únicos', 'unique', 'purple']] as [string, string, string][]
   const Icon = id === 'P-23' ? Users : id === 'P-24' || id === 'P-29' ? BookOpen : id === 'P-25' ? ClipboardCheck : id === 'P-30' ? GraduationCap : Layers3
   const valuesFor = (key: string) => {
     if (key === 'total') return String(rows.length)
+    if (key === 'active') return String(rows.filter((row) => ['activo', 'activa', 'abierta', 'publicado', 'programada'].includes((row.at(-1) ?? '').toLocaleLowerCase('es'))).length)
+    if (key === 'unique') return String(new Set(rows.map((row) => row[1]).filter(Boolean)).size)
     if (key === 'programs') return String(new Set(rows.map((row) => row[1])).size)
     if (key === 'teachers') return String(new Set(rows.map((row) => row[4]).filter(Boolean)).size)
     if (key === 'shifts') return String(new Set(rows.map((row) => row[3])).size)
@@ -195,9 +220,9 @@ function AdminModuleOverview({ id, rows }: { id: string; rows: string[][] }) {
     return String(rows.filter((row) => row[columnIndex]?.toLocaleLowerCase('es') === key.toLocaleLowerCase('es')).length)
   }
 
-  return <section className="admin-module-overview" aria-label={config.eyebrow}>
-    <div className="admin-module-copy"><div className="admin-module-icon"><Icon size={17} /></div><div><span className="section-kicker">{config.eyebrow}</span><p>{config.note}</p></div></div>
-    <div className="admin-module-metrics">{config.metrics.map(([label, key, tone]) => <div className="admin-module-metric" key={label}><span className={`module-metric-dot ${tone}`} /><span>{label}</span><strong>{valuesFor(key)}</strong></div>)}</div>
+  return <section className="admin-module-overview" aria-label={eyebrow}>
+    <div className="admin-module-copy"><div className="admin-module-icon"><Icon size={17} /></div><div><span className="section-kicker">{eyebrow}</span><p>{note}</p></div></div>
+    <div className="admin-module-metrics">{metrics.map(([label, key, tone]) => <div className="admin-module-metric" key={label}><span className={`module-metric-dot ${tone}`} /><span>{label}</span><strong>{valuesFor(key)}</strong></div>)}</div>
   </section>
 }
 
@@ -206,7 +231,7 @@ type AdminWorkspaceContextValue = { rows: AdminRows; setRows: Dispatch<SetStateA
 const AdminWorkspaceContext = createContext<AdminWorkspaceContextValue | null>(null)
 
 export function AdminWorkspaceProvider({ children }: { children: ReactNode }) {
-  const [rows, setRows] = useState<AdminRows>(() => Object.fromEntries(Object.entries(views).map(([key, value]) => [key, value.rows])))
+  const [rows, setRows] = useState<AdminRows>(() => Object.fromEntries([...Object.entries(views), ...Object.entries(additionalAdminModules)].map(([key, value]) => [key, value.rows])))
   return <AdminWorkspaceContext.Provider value={{ rows, setRows }}>{children}</AdminWorkspaceContext.Provider>
 }
 
@@ -221,20 +246,24 @@ export default function AdminWorkspaceScreen({ id }: { id: string }) {
   const [dialog, setDialog] = useState<DialogSpec | null>(null)
   const [notice, setNotice] = useState('')
   const [editingRow, setEditingRow] = useState<string[] | null>(null)
-  const baseView = views[id]
+  const baseView = columnsForView(id)
   const view = baseView ? { ...baseView, rows: tableRows[id] ?? baseView.rows } : undefined
 
   function openCreateForm() {
     setEditingRow(null)
-    const form = formByView[id]
+    const form = fieldsForView(id)
     setDialog(form ? { ...form, title: form.title, submitLabel: form.submitLabel } : null)
   }
 
   function openEditForm(row: string[]) {
-    const form = formByView[id]
+    const form = fieldsForView(id)
     if (!form) return
+    const fieldMapping = fieldMappingForView(id)
     setEditingRow(row)
-    setDialog({ ...form, title: `Editar ${(form.title ?? 'registro').replace(/^(Crear|Matricular|Añadir|Asignar)\s*/i, '').toLocaleLowerCase('es')}`, description: 'Actualiza los datos de este registro de prueba.', submitLabel: 'Guardar cambios', successMessage: 'Registro actualizado en esta sesión de demostración', fields: form.fields?.map((field) => ({ ...field, value: row[fieldColumns[id]?.[field.label] ?? -1] ?? '' })) })
+    setDialog({ ...form, title: `Editar ${(form.title ?? 'registro').replace(/^(Crear|Matricular|Añadir|Asignar|Programar|Asignar|Registrar|Crear)\s*/i, '').toLocaleLowerCase('es')}`, description: 'Actualiza los datos de este registro de prueba.', submitLabel: 'Guardar cambios', successMessage: 'Registro actualizado en esta sesión de demostración', fields: form.fields?.map((field) => {
+      const value = row[fieldMapping[field.label] ?? -1] ?? ''
+      return { ...field, value: field.type === 'datetime-local' ? value.replace(' ', 'T') : value }
+    }) })
   }
 
 
@@ -257,7 +286,7 @@ export default function AdminWorkspaceScreen({ id }: { id: string }) {
 
   function handleSave(message: string, values?: Record<string, string>) {
     if (values && crudViewIds.has(id)) {
-      const activeRows = tableRows[id] ?? views[id].rows
+      const activeRows = tableRows[id] ?? columnsForView(id).rows
       const updatedRow = rowFromValues(id, values, editingRow ?? undefined)
       const updatedRows = editingRow
         ? activeRows.map((row) => row === editingRow ? updatedRow : row)
@@ -296,7 +325,7 @@ export default function AdminWorkspaceScreen({ id }: { id: string }) {
           onRowEdit={crudViewIds.has(id) ? openEditForm : undefined}
           onRowDelete={crudViewIds.has(id) ? (row) => {
             if (!window.confirm(`¿Eliminar el registro «${row[0]}» de esta vista de prueba?`)) return
-            setTableRows((current) => ({ ...current, [id]: (current[id] ?? views[id].rows).filter((item) => item !== row) }))
+            setTableRows((current) => ({ ...current, [id]: (current[id] ?? columnsForView(id).rows).filter((item) => item !== row) }))
             setNotice('Registro eliminado de esta sesión de demostración')
             window.setTimeout(() => setNotice(''), 2800)
           } : undefined}

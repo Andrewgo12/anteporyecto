@@ -11,6 +11,9 @@ import {
 import InteractionDialog, { type DialogSpec } from '@/components/interaction-dialog'
 import AdminWorkspaceScreen, { AdminWorkspaceProvider } from '@/components/admin-workspace-screen'
 import { demoPersonas, type DemoPersona } from '@/components/demo-personas'
+import { additionalAdminModules } from '@/components/additional-admin-modules'
+
+const additionalAdminModuleIds = new Set(Object.keys(additionalAdminModules))
 
 type Role = 'Estudiante' | 'Docente' | 'Administrador'
 type Screen = { id: string; name: string; route: string; roles: Role[]; group: string }
@@ -52,6 +55,21 @@ const screens: Screen[] = [
   { id: 'P-34', name: 'Abrir en el navegador', route: '/abrir-navegador', roles: ['Estudiante'], group: 'Flujos complementarios' },
   { id: 'P-35', name: 'Guía para instalar la aplicación', route: '/instalar', roles: ['Estudiante','Docente'], group: 'Flujos complementarios' },
   { id: 'P-36', name: 'Privacidad y fotografía', route: '/perfil/privacidad', roles: ['Estudiante'], group: 'Flujos complementarios' },
+  { id: 'P-37', name: 'Espacios académicos', route: '/admin/espacios', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-38', name: 'Facultades', route: '/admin/facultades', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-39', name: 'Programas académicos', route: '/admin/programas', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-40', name: 'Periodos académicos', route: '/admin/periodos', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-41', name: 'Asignación de docentes', route: '/admin/asignaciones', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-42', name: 'Sesiones de clase', route: '/admin/sesiones', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-43', name: 'Correcciones de asistencia', route: '/admin/correcciones-asistencia', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-44', name: 'Evaluaciones', route: '/admin/evaluaciones', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-45', name: 'Banco de preguntas', route: '/admin/preguntas', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-46', name: 'Recursos de aprendizaje', route: '/admin/recursos', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-47', name: 'Tareas y actividades', route: '/admin/actividades', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-48', name: 'Entregas estudiantiles', route: '/admin/entregas', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-49', name: 'Dudas y respuestas', route: '/admin/dudas', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-50', name: 'Avisos institucionales', route: '/admin/avisos', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-51', name: 'Reglas de notificación', route: '/admin/reglas-notificacion', roles: ['Administrador'], group: 'Administración' },
 ]
 
 const iconFor = (group: string) => group === 'Estudiante' ? BookOpen : group === 'Docente' ? GraduationCap : group === 'Administración' ? Settings2 : ShieldCheck
@@ -132,7 +150,7 @@ function LayersIcon() { return <div className="layers-icon"><span /><span /><spa
 function screenTitle(id: string, name: string, personaName = 'Kevin') {
   if (id === 'P-07') return `¡Hola, ${personaName}!`
   if (id === 'P-14') return `¡Buen día, ${personaName}!`
-  const titles: Record<string,string> = { 'P-08':'Clases de hoy','P-09':'Verifica tu presencia','P-10':'Mi asistencia','P-11':'Muro de dudas','P-12':'Herramientas recomendadas','P-13':'Entregas de tus cursos','P-14':'¡Buen día, Javier!','P-15':'Enlaces de mis cursos','P-16':'Asistencia de la sesión','P-17':'Banco de preguntas','P-18':'Reporte de asistencia','P-19':'Dudas de tus estudiantes','P-20':'Herramientas del curso','P-21':'Tareas y semáforo','P-22':'Panel de administración','P-23':'Usuarios','P-24':'Cursos y horarios','P-25':'Matrículas del curso','P-26':'Parámetros del sistema','P-27':'Registro de auditoría','P-28':'Reclamaciones de datos','P-29':'Catálogo académico','P-30':'Grupos académicos','P-31':'Perfiles administrativos','P-32':'Mis grupos','P-33':'Mi calendario','P-36':'Privacidad y fotografía' }
+  const titles: Record<string,string> = { 'P-08':'Clases de hoy','P-09':'Verifica tu presencia','P-10':'Mi asistencia','P-11':'Muro de dudas','P-12':'Herramientas recomendadas','P-13':'Entregas de tus cursos','P-14':'¡Buen día, Javier!','P-15':'Enlaces de mis cursos','P-16':'Asistencia de la sesión','P-17':'Banco de preguntas','P-18':'Reporte de asistencia','P-19':'Dudas de tus estudiantes','P-20':'Herramientas del curso','P-21':'Tareas y semáforo','P-22':'Panel de administración','P-23':'Usuarios','P-24':'Cursos y horarios','P-25':'Matrículas del curso','P-26':'Parámetros del sistema','P-27':'Registro de auditoría','P-28':'Reclamaciones de datos','P-29':'Catálogo académico','P-30':'Grupos académicos','P-31':'Perfiles administrativos','P-32':'Mis grupos','P-33':'Mi calendario','P-36':'Privacidad y fotografía','P-37':'Espacios académicos','P-38':'Facultades','P-39':'Programas académicos','P-40':'Periodos académicos','P-41':'Asignación de docentes','P-42':'Sesiones de clase','P-43':'Correcciones de asistencia','P-44':'Evaluaciones','P-45':'Banco de preguntas','P-46':'Recursos de aprendizaje','P-47':'Tareas y actividades','P-48':'Entregas estudiantiles','P-49':'Dudas y respuestas','P-50':'Avisos institucionales','P-51':'Reglas de notificación' }
   return titles[id] ?? name
 }
 function screenSubtitle(id: string, name: string) {
@@ -152,7 +170,7 @@ function PrototypeScreen({ id, role, tab, setTab, week, setWeek, action, notific
   if (id === 'P-04' || id === 'P-36') return <ProfileScreen id={id} action={action} />
   if (id === 'P-05') return <NotificationsScreen notificationsRead={notificationsRead} onMarkRead={onMarkNotificationsRead} />
   if (id === 'P-12' || id === 'P-17' || id === 'P-20') return <ResourcesScreen id={id} action={action} />
-  if (id.startsWith('P-2') && id !== 'P-21') return <AdminWorkspaceScreen id={id} />
+  if ((id.startsWith('P-2') && id !== 'P-21') || additionalAdminModuleIds.has(id)) return <AdminWorkspaceScreen id={id} />
   return <UtilityScreen id={id} action={action} />
 }
 
