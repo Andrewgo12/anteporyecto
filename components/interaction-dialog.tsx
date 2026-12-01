@@ -6,14 +6,19 @@ import { Bell, BookOpen, CalendarDays, Check, Clock3, Link2, X } from 'lucide-re
 export type DialogField = {
   label: string
   placeholder?: string
-  type?: 'text' | 'email' | 'date' | 'datetime-local' | 'textarea'
+  type?: 'text' | 'email' | 'date' | 'datetime-local' | 'textarea' | 'select'
+  options?: string[]
+  value?: string
 }
+
 
 export type DialogSpec = {
   kind?: 'notifications'
   title?: string
   description?: string
   fields?: DialogField[]
+  successMessage?: string
+  submitLabel?: string
 }
 
 const notificationItems = [
@@ -26,7 +31,7 @@ export default function InteractionDialog({ spec, notificationsRead, onClose, on
   spec: DialogSpec
   notificationsRead: boolean
   onClose: () => void
-  onSave: (message: string) => void
+  onSave: (message: string, values?: Record<string, string>) => void
   onMarkNotificationsRead: () => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -40,7 +45,9 @@ export default function InteractionDialog({ spec, notificationsRead, onClose, on
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    onSave('Cambios guardados en esta vista de demostración')
+    const formData = new FormData(event.currentTarget)
+    const values = Object.fromEntries(Array.from(formData.entries()).map(([key, value]) => [key, String(value)]))
+    onSave(spec.successMessage ?? 'Cambios guardados en esta vista de demostración', values)
   }
 
   return (
@@ -86,15 +93,17 @@ export default function InteractionDialog({ spec, notificationsRead, onClose, on
                 <label className={`dialog-field ${field.type === 'textarea' ? 'dialog-field-wide' : ''}`} key={field.label}>
                   <span>{field.label}</span>
                   {field.type === 'textarea'
-                    ? <textarea required placeholder={field.placeholder} rows={3} />
-                    : <input required type={field.type ?? 'text'} placeholder={field.placeholder} />}
+                    ? <textarea required name={field.label} defaultValue={field.value} placeholder={field.placeholder} rows={3} />
+                    : field.type === 'select'
+                      ? <select required name={field.label} defaultValue={field.value ?? ''}><option value="" disabled>Selecciona una opción</option>{field.options?.map((option) => <option key={option}>{option}</option>)}</select>
+                      : <input required name={field.label} type={field.type ?? 'text'} defaultValue={field.value} placeholder={field.placeholder} />}
                 </label>
               ))}
             </div>
             <p className="dialog-demo-note"><span />Los datos se muestran únicamente como demostración y no se envían a un servidor.</p>
             <footer className="dialog-footer">
               <button className="outline-button" type="button" onClick={onClose}>Cancelar</button>
-              <button className="primary-button" type="submit"><Check size={15} />Guardar cambios</button>
+              <button className="primary-button" type="submit"><Check size={15} />{spec.submitLabel ?? 'Guardar cambios'}</button>
             </footer>
           </form>
         )}
