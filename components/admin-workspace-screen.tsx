@@ -312,7 +312,7 @@ export default function AdminWorkspaceScreen({ id }: { id: string }) {
 
 
   function openImportForm() {
-    setDialog({ title: 'Importar matrículas', description: 'Pega códigos estudiantiles, uno por línea, para revisar la lista antes de cargarla.', successMessage: 'Lista preparada en la vista de demostración', submitLabel: 'Preparar matrículas', fields: [{ label: 'Códigos de estudiante', type: 'textarea', placeholder: '2200417\n2200420' }] })
+    setDialog({ title: 'Importar matrículas', description: 'Pega los códigos estudiantiles, uno por línea. Los códigos duplicados se omiten automáticamente.', successMessage: 'Matrículas importadas', submitLabel: 'Importar matrículas', persisted: true, fields: [{ label: 'Códigos de estudiante', type: 'textarea', placeholder: '2200417\n2200420' }] })
   }
 
   function openRequest(row: string[]) {
@@ -329,6 +329,28 @@ export default function AdminWorkspaceScreen({ id }: { id: string }) {
   }
 
   function handleSave(message: string, values?: Record<string, string>) {
+    if (id === 'P-25' && values?.['Códigos de estudiante']) {
+      const activeRows = tableRows[id] ?? columnsForView(id).rows
+      const existingCodes = new Set(activeRows.map((row) => row[2]?.trim()).filter(Boolean))
+      const seenCodes = new Set<string>()
+      const importedRows = values['Códigos de estudiante']
+        .split(/[\n,;]+/)
+        .map((code) => code.trim())
+        .filter((code) => {
+          if (!code || existingCodes.has(code) || seenCodes.has(code)) return false
+          seenCodes.add(code)
+          return true
+        })
+        .map((code) => ['', '', code, 'Pendiente'])
+
+      setTableRows((current) => ({ ...current, [id]: [...importedRows, ...activeRows] }))
+      setDialog(null)
+      const skippedCount = values['Códigos de estudiante'].split(/[\n,;]+/).map((code) => code.trim()).filter(Boolean).length - importedRows.length
+      setNotice(`${importedRows.length} matrícula${importedRows.length === 1 ? '' : 's'} importada${importedRows.length === 1 ? '' : 's'}; ${skippedCount} duplicada${skippedCount === 1 ? '' : 's'} omitida${skippedCount === 1 ? '' : 's'}`)
+      window.setTimeout(() => setNotice(''), 4000)
+      return
+    }
+
     if (values && crudViewIds.has(id)) {
       const activeRows = tableRows[id] ?? columnsForView(id).rows
       const updatedRow = rowFromValues(id, values, editingRow ?? undefined)
