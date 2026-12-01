@@ -19,6 +19,7 @@ export type DialogSpec = {
   fields?: DialogField[]
   successMessage?: string
   submitLabel?: string
+  persisted?: boolean
 }
 
 const notificationItems = [
@@ -100,7 +101,7 @@ export default function InteractionDialog({ spec, notificationsRead, onClose, on
                 </label>
               ))}
             </div>
-            <p className="dialog-demo-note"><span />Los datos se muestran únicamente como demostración y no se envían a un servidor.</p>
+            <p className="dialog-demo-note"><span />{spec.persisted ? 'Los cambios se guardan de forma privada en tu cuenta.' : 'Los datos se muestran únicamente como demostración y no se envían a un servidor.'}</p>
             <footer className="dialog-footer">
               <button className="outline-button" type="button" onClick={onClose}>Cancelar</button>
               <button className="primary-button" type="submit"><Check size={15} />{spec.submitLabel ?? 'Guardar cambios'}</button>

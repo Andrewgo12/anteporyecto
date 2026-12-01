@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useContext, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { createContext, useContext, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import useSWR from 'swr'
 import { Activity, BookOpen, Check, ClipboardCheck, GraduationCap, Layers3, Plus, ShieldCheck, Users } from 'lucide-react'
 import AdminDataTable from '@/components/admin-data-table'
 import { additionalAdminForms, additionalAdminModules } from '@/components/additional-admin-modules'
@@ -107,39 +108,39 @@ const views: Record<string, AdminView> = {
 }
 
 const formByView: Record<string, DialogSpec> = {
-  'P-23': { title: 'Crear usuario', description: 'Registra una cuenta institucional con el rol adecuado.', successMessage: 'Usuario agregado a la vista de demostración', submitLabel: 'Crear usuario', fields: [
+  'P-23': { title: 'Crear usuario', description: 'Registra una cuenta institucional con el rol adecuado.', successMessage: 'Usuario agregado a tu cuenta', submitLabel: 'Crear usuario', fields: [
     { label: 'Nombre completo', placeholder: 'Nombre y apellidos' },
     { label: 'Correo institucional', type: 'email', placeholder: 'nombre@uniajc.edu.co' },
     { label: 'Rol', type: 'select', options: ['Estudiante', 'Docente', 'Administrador'] },
     { label: 'Estado', type: 'select', options: ['Activo', 'Pendiente', 'Inactivo'] },
   ] },
-  'P-24': { title: 'Crear curso', description: 'Completa los datos básicos para ofrecer una nueva clase.', successMessage: 'Curso agregado a la vista de demostración', submitLabel: 'Crear curso', fields: [
+  'P-24': { title: 'Crear curso', description: 'Completa los datos básicos para ofrecer una nueva clase.', successMessage: 'Curso agregado a tu cuenta', submitLabel: 'Crear curso', fields: [
     { label: 'Nombre del curso', placeholder: 'Nombre de la asignatura' },
     { label: 'Programa académico', placeholder: 'Ingeniería de Sistemas' },
     { label: 'Grupo', placeholder: 'Ej. 841A' },
     { label: 'Horario', placeholder: 'Lunes y miércoles · 10:00 a. m.' },
     { label: 'Docente responsable', placeholder: 'Nombre del docente' },
   ] },
-  'P-25': { title: 'Matricular estudiante', description: 'Asocia un estudiante al grupo seleccionado.', successMessage: 'Matrícula agregada a la vista de demostración', submitLabel: 'Matricular estudiante', fields: [
+  'P-25': { title: 'Matricular estudiante', description: 'Asocia un estudiante al grupo seleccionado.', successMessage: 'Matrícula agregada a tu cuenta', submitLabel: 'Matricular estudiante', fields: [
     { label: 'Nombre completo', placeholder: 'Nombre y apellidos' },
     { label: 'Correo institucional', type: 'email', placeholder: 'estudiante@estudiantes.uniajc.edu.co' },
     { label: 'Código estudiantil', placeholder: 'Ej. 2200417' },
     { label: 'Estado de matrícula', type: 'select', options: ['Matriculado', 'Pendiente'] },
   ] },
-  'P-29': { title: 'Añadir al catálogo académico', description: 'Registra un elemento de la estructura académica.', successMessage: 'Elemento agregado a la vista de demostración', submitLabel: 'Añadir elemento', fields: [
+  'P-29': { title: 'Añadir al catálogo académico', description: 'Registra un elemento de la estructura académica.', successMessage: 'Elemento agregado a tu cuenta', submitLabel: 'Añadir elemento', fields: [
     { label: 'Nombre', placeholder: 'Nombre del elemento' },
     { label: 'Tipo', type: 'select', options: ['Facultad', 'Programa', 'Materia', 'Periodo'] },
     { label: 'Código', placeholder: 'Código institucional' },
     { label: 'Estado', type: 'select', options: ['Activo', 'Borrador'] },
   ] },
-  'P-30': { title: 'Crear grupo académico', description: 'Organiza una clase dentro del periodo académico actual.', successMessage: 'Grupo agregado a la vista de demostración', submitLabel: 'Crear grupo', fields: [
+  'P-30': { title: 'Crear grupo académico', description: 'Organiza una clase dentro del periodo académico actual.', successMessage: 'Grupo agregado a tu cuenta', submitLabel: 'Crear grupo', fields: [
     { label: 'Nombre del grupo', placeholder: 'Ej. 843B' },
     { label: 'Curso', placeholder: 'Selecciona o escribe una materia' },
     { label: 'Docente responsable', placeholder: 'Nombre del docente' },
     { label: 'Jornada y horario', placeholder: 'Mañana · Lunes y miércoles' },
     { label: 'Estudiantes activos', placeholder: 'Ej. 28' },
   ] },
-  'P-31': { title: 'Asignar perfil administrativo', description: 'Define el alcance de acceso para una cuenta autorizada.', successMessage: 'Perfil agregado a la vista de demostración', submitLabel: 'Asignar perfil', fields: [
+  'P-31': { title: 'Asignar perfil administrativo', description: 'Define el alcance de acceso para una cuenta autorizada.', successMessage: 'Perfil agregado a tu cuenta', submitLabel: 'Asignar perfil', fields: [
     { label: 'Nombre completo', placeholder: 'Nombre y apellidos' },
     { label: 'Correo institucional', type: 'email', placeholder: 'nombre@uniajc.edu.co' },
     { label: 'Ámbito', type: 'select', options: ['Institucional', 'Facultad de Ingeniería', 'Programa académico'] },
@@ -227,12 +228,55 @@ function AdminModuleOverview({ id, rows }: { id: string; rows: string[][] }) {
 }
 
 type AdminRows = Record<string, string[][]>
-type AdminWorkspaceContextValue = { rows: AdminRows; setRows: Dispatch<SetStateAction<AdminRows>> }
+type AdminWorkspaceContextValue = {
+  rows: AdminRows
+  setRows: Dispatch<SetStateAction<AdminRows>>
+  isLoading: boolean
+  isSaving: boolean
+  persistenceError: string
+}
 const AdminWorkspaceContext = createContext<AdminWorkspaceContextValue | null>(null)
+const initialRows: AdminRows = Object.fromEntries(
+  [...Object.entries(views), ...Object.entries(additionalAdminModules)]
+    .filter(([key]) => crudViewIds.has(key))
+    .map(([key, value]) => [key, value.rows]),
+)
+
+async function fetchAdminRows(url: string): Promise<AdminRows> {
+  const response = await fetch(url, { cache: 'no-store' })
+  if (!response.ok) throw new Error('No se pudieron cargar los registros de Neon.')
+  return response.json() as Promise<AdminRows>
+}
 
 export function AdminWorkspaceProvider({ children }: { children: ReactNode }) {
-  const [rows, setRows] = useState<AdminRows>(() => Object.fromEntries([...Object.entries(views), ...Object.entries(additionalAdminModules)].map(([key, value]) => [key, value.rows])))
-  return <AdminWorkspaceContext.Provider value={{ rows, setRows }}>{children}</AdminWorkspaceContext.Provider>
+  const { data: savedRows, error, isLoading, mutate } = useSWR<AdminRows>('/api/admin-data', fetchAdminRows, {
+    revalidateOnFocus: false,
+  })
+  const rows = useMemo(() => ({ ...initialRows, ...savedRows }), [savedRows])
+  const [isSaving, setIsSaving] = useState(false)
+  const [persistenceError, setPersistenceError] = useState('')
+
+  const setRows: Dispatch<SetStateAction<AdminRows>> = (updater) => {
+    const nextRows = typeof updater === 'function' ? updater(rows) : updater
+    setIsSaving(true)
+    setPersistenceError('')
+    void mutate(
+      fetch('/api/admin-data', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modules: nextRows }),
+      }).then(async (response) => {
+        if (!response.ok) throw new Error('No se pudieron guardar los cambios en Neon.')
+        return response.json() as Promise<AdminRows>
+      }),
+      { optimisticData: nextRows, rollbackOnError: true, revalidate: false },
+    ).catch(() => {
+      setPersistenceError('No se pudieron guardar los cambios. Verifica tu conexión e inténtalo de nuevo.')
+    }).finally(() => setIsSaving(false))
+  }
+
+  const statusError = persistenceError || (error ? 'No se pudieron cargar los datos de tu cuenta.' : '')
+  return <AdminWorkspaceContext.Provider value={{ rows, setRows, isLoading, isSaving, persistenceError: statusError }}>{children}</AdminWorkspaceContext.Provider>
 }
 
 function useAdminWorkspaceData() {
@@ -242,7 +286,7 @@ function useAdminWorkspaceData() {
 }
 
 export default function AdminWorkspaceScreen({ id }: { id: string }) {
-  const { rows: tableRows, setRows: setTableRows } = useAdminWorkspaceData()
+  const { rows: tableRows, setRows: setTableRows, isLoading, isSaving, persistenceError } = useAdminWorkspaceData()
   const [dialog, setDialog] = useState<DialogSpec | null>(null)
   const [notice, setNotice] = useState('')
   const [editingRow, setEditingRow] = useState<string[] | null>(null)
@@ -252,7 +296,7 @@ export default function AdminWorkspaceScreen({ id }: { id: string }) {
   function openCreateForm() {
     setEditingRow(null)
     const form = fieldsForView(id)
-    setDialog(form ? { ...form, title: form.title, submitLabel: form.submitLabel } : null)
+    setDialog(form ? { ...form, title: form.title, submitLabel: form.submitLabel, persisted: true } : null)
   }
 
   function openEditForm(row: string[]) {
@@ -260,7 +304,7 @@ export default function AdminWorkspaceScreen({ id }: { id: string }) {
     if (!form) return
     const fieldMapping = fieldMappingForView(id)
     setEditingRow(row)
-    setDialog({ ...form, title: `Editar ${(form.title ?? 'registro').replace(/^(Crear|Matricular|Añadir|Asignar|Programar|Asignar|Registrar|Crear)\s*/i, '').toLocaleLowerCase('es')}`, description: 'Actualiza los datos de este registro de prueba.', submitLabel: 'Guardar cambios', successMessage: 'Registro actualizado en esta sesión de demostración', fields: form.fields?.map((field) => {
+    setDialog({ ...form, title: `Editar ${(form.title ?? 'registro').replace(/^(Crear|Matricular|Añadir|Asignar|Programar|Asignar|Registrar|Crear)\s*/i, '').toLocaleLowerCase('es')}`, description: 'Actualiza los datos de este registro.', submitLabel: 'Guardar cambios', successMessage: 'Registro actualizado en tu cuenta', persisted: true, fields: form.fields?.map((field) => {
       const value = row[fieldMapping[field.label] ?? -1] ?? ''
       return { ...field, value: field.type === 'datetime-local' ? value.replace(' ', 'T') : value }
     }) })
@@ -310,10 +354,13 @@ export default function AdminWorkspaceScreen({ id }: { id: string }) {
             <span className="section-kicker">{id === 'P-27' ? 'SEGURIDAD · TRAZABILIDAD' : 'GESTIÓN ACADÉMICA · 2026-2'}</span>
             <h2>{view.title}</h2>
             <p className="toolbar-description">{view.description}</p>
+            <p className={`persistence-status ${persistenceError ? 'has-error' : ''}`} role="status">
+              {persistenceError || (isSaving ? 'Guardando cambios…' : isLoading ? 'Sincronizando registros…' : 'Datos privados guardados en Neon')}
+            </p>
           </div>
           <div className="admin-view-actions">
-            {id === 'P-25' && <button className="outline-button" type="button" onClick={openImportForm}>Importar matrículas</button>}
-            {view.actionLabel && <button className="primary-button" type="button" onClick={openCreateForm}><Plus size={15} />{view.actionLabel}</button>}
+            {id === 'P-25' && <button className="outline-button" type="button" onClick={openImportForm} disabled={isLoading || isSaving || Boolean(persistenceError)}>Importar matrículas</button>}
+            {view.actionLabel && <button className="primary-button" type="button" onClick={openCreateForm} disabled={isLoading || isSaving || Boolean(persistenceError)}><Plus size={15} />{view.actionLabel}</button>}
           </div>
         </div>
         {crudViewIds.has(id) && <AdminModuleOverview id={id} rows={view.rows} />}
@@ -323,10 +370,11 @@ export default function AdminWorkspaceScreen({ id }: { id: string }) {
           rowActionLabel={view.rowActionLabel}
           onRowAction={view.rowActionLabel ? openRequest : undefined}
           onRowEdit={crudViewIds.has(id) ? openEditForm : undefined}
+          disabled={isLoading || isSaving || Boolean(persistenceError)}
           onRowDelete={crudViewIds.has(id) ? (row) => {
-            if (!window.confirm(`¿Eliminar el registro «${row[0]}» de esta vista de prueba?`)) return
+            if (!window.confirm(`¿Eliminar el registro «${row[0]}» de tu cuenta?`)) return
             setTableRows((current) => ({ ...current, [id]: (current[id] ?? columnsForView(id).rows).filter((item) => item !== row) }))
-            setNotice('Registro eliminado de esta sesión de demostración')
+            setNotice('Registro eliminado de tu cuenta')
             window.setTimeout(() => setNotice(''), 2800)
           } : undefined}
         />

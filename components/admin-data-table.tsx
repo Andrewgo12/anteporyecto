@@ -11,12 +11,13 @@ type AdminDataTableProps = {
   onRowAction?: (row: string[]) => void
   onRowEdit?: (row: string[]) => void
   onRowDelete?: (row: string[]) => void
+  disabled?: boolean
 }
 
 const statusValues = new Set(['activo', 'activa', 'matriculado', 'exitoso', 'resuelta', 'pendiente', 'en revisión', 'en revision', 'inactivo', 'rechazado', 'ausente', 'borrador', 'mantenimiento', 'programado', 'programada', 'cerrado', 'cerrada', 'finalizada', 'aprobada', 'publicado', 'publicada', 'abierta', 'por revisar', 'respondida', 'en seguimiento', 'vencido', 'pausada'])
 const pageSize = 4
 
-export default function AdminDataTable({ columns, rows, rowActionLabel, onRowAction, onRowEdit, onRowDelete }: AdminDataTableProps) {
+export default function AdminDataTable({ columns, rows, rowActionLabel, onRowAction, onRowEdit, onRowDelete, disabled = false }: AdminDataTableProps) {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('Todas')
   const [sortColumn, setSortColumn] = useState<number | null>(null)
@@ -119,7 +120,7 @@ export default function AdminDataTable({ columns, rows, rowActionLabel, onRowAct
                       : cell}
                   </td>
                 ))}
-                {(onRowAction || onRowEdit || onRowDelete) && <td><div className="table-row-actions">{onRowAction && <button className="table-row-action" type="button" onClick={() => onRowAction(row)}>{rowActionLabel ?? 'Ver'}</button>}{onRowEdit && <button className="table-row-action" type="button" onClick={() => onRowEdit(row)} aria-label={`Editar ${row[0]}`}>Editar</button>}{onRowDelete && <button className="table-row-action danger" type="button" onClick={() => onRowDelete(row)} aria-label={`Eliminar ${row[0]}`}>Eliminar</button>}</div></td>}
+                {(onRowAction || onRowEdit || onRowDelete) && <td><div className="table-row-actions">{onRowAction && <button className="table-row-action" type="button" onClick={() => onRowAction(row)} disabled={disabled}>{rowActionLabel ?? 'Ver'}</button>}{onRowEdit && <button className="table-row-action" type="button" onClick={() => onRowEdit(row)} aria-label={`Editar ${row[0]}`} disabled={disabled}>Editar</button>}{onRowDelete && <button className="table-row-action danger" type="button" onClick={() => onRowDelete(row)} aria-label={`Eliminar ${row[0]}`} disabled={disabled}>Eliminar</button>}</div></td>}
               </tr>
             ))}
           </tbody>

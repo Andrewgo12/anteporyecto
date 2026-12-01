@@ -1,6 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { authClient } from '@/lib/auth-client'
 import {
   Activity, ArrowDownUp, ArrowLeft, ArrowRight, Bell, BookOpen, CalendarDays,
   Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp,
@@ -70,11 +72,27 @@ const screens: Screen[] = [
   { id: 'P-49', name: 'Dudas y respuestas', route: '/admin/dudas', roles: ['Administrador'], group: 'Administración' },
   { id: 'P-50', name: 'Avisos institucionales', route: '/admin/avisos', roles: ['Administrador'], group: 'Administración' },
   { id: 'P-51', name: 'Reglas de notificación', route: '/admin/reglas-notificacion', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-52', name: 'Sedes universitarias', route: '/admin/sedes', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-53', name: 'Solicitudes de beca', route: '/admin/becas', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-54', name: 'Convenios institucionales', route: '/admin/convenios', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-55', name: 'Eventos académicos', route: '/admin/eventos', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-56', name: 'Solicitudes de certificado', route: '/admin/certificados', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-57', name: 'Tutorías académicas', route: '/admin/tutorias', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-58', name: 'Atención de bienestar', route: '/admin/bienestar', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-59', name: 'Prácticas profesionales', route: '/admin/practicas', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-60', name: 'Homologaciones', route: '/admin/homologaciones', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-61', name: 'Retiro de asignaturas', route: '/admin/retiros', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-62', name: 'Encuestas de curso', route: '/admin/encuestas', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-63', name: 'Equipos institucionales', route: '/admin/equipos', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-64', name: 'Solicitudes de soporte', route: '/admin/soporte', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-65', name: 'Resultados de aprendizaje', route: '/admin/resultados-aprendizaje', roles: ['Administrador'], group: 'Administración' },
+  { id: 'P-66', name: 'Reconocimientos académicos', route: '/admin/reconocimientos', roles: ['Administrador'], group: 'Administración' },
 ]
 
 const iconFor = (group: string) => group === 'Estudiante' ? BookOpen : group === 'Docente' ? GraduationCap : group === 'Administración' ? Settings2 : ShieldCheck
 
-export default function PlatformPreview() {
+export default function PlatformPreview({ userName }: { userName: string }) {
+  const router = useRouter()
   const [role, setRole] = useState<Role>('Estudiante')
   const [persona, setPersona] = useState<DemoPersona>(demoPersonas[0])
   const [activeId, setActiveId] = useState('P-07')
@@ -111,6 +129,13 @@ export default function PlatformPreview() {
     window.setTimeout(() => setNotice(''), 2800)
   }
   const groups = [...new Set(visibleScreens.map((screen) => screen.group))]
+  const accountInitials = userName.split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toLocaleUpperCase('es')
+
+  async function handleSignOut() {
+    await authClient.signOut()
+    router.replace('/iniciar-sesion')
+    router.refresh()
+  }
 
   return (
     <AdminWorkspaceProvider>
@@ -127,7 +152,7 @@ export default function PlatformPreview() {
           {groups.map((group) => { const GroupIcon = iconFor(group); return <section className="nav-group" key={group}><div className="nav-heading"><GroupIcon size={14} />{group}<span>{visibleScreens.filter((item) => item.group === group).length}</span></div>{visibleScreens.filter((item) => item.group === group).map((item) => <button key={item.id} onClick={() => choose(item.id)} className={activeId === item.id ? 'screen-link active' : 'screen-link'}><span className="screen-code">{item.id}</span><span>{item.name}</span></button>)}</section> })}
           {visibleScreens.length === 0 && <p className="empty-search">No se encontraron pantallas.</p>}
         </nav>
-        <div className="sidebar-footer"><div className="avatar avatar-small">{persona.initials}</div><div><strong>{persona.name}</strong><small>{persona.role} · Perfil de prueba</small></div><button aria-label="Volver a perfiles de prueba" onClick={() => choose('P-01')}><LogOut size={16} /></button></div>
+        <div className="sidebar-footer"><div className="avatar avatar-small">{accountInitials}</div><div><strong>{userName}</strong><small>Cuenta autenticada · {persona.role} de prueba</small></div><button aria-label="Cerrar sesión" onClick={() => void handleSignOut()}><LogOut size={16} /></button></div>
       </aside>
 
       <main className="workspace">
