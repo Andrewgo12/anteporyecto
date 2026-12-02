@@ -1,11 +1,11 @@
-import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import PlatformPreview from '@/components/platform-preview'
-import { auth } from '@/lib/auth'
+import DatabaseSetupNotice from '@/app/componentes-generales/aviso-configuracion-bd'
+import { getAuthenticatedAppUser } from '@/lib/auth/server'
+import { roleHome } from '@/lib/auth/roles'
 
 export default async function Page() {
-  const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user) redirect('/iniciar-sesion')
-  return <PlatformPreview userName={session.user.name || session.user.email} />
+  if (!process.env.DATABASE_URL) return <DatabaseSetupNotice />
+  const user = await getAuthenticatedAppUser()
+  redirect(roleHome[user.role])
 }
 

@@ -1,14 +1,28 @@
-import { boolean, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
+import { boolean, jsonb, pgEnum, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
+
+export const appRole = pgEnum('app_role', [
+  'estudiante',
+  'docente',
+  'administrativo',
+  'admin',
+])
 
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
+  role: appRole('role').notNull().default('estudiante'),
   emailVerified: boolean('emailVerified').notNull().default(false),
   image: text('image'),
   createdAt: timestamp('createdAt').notNull().defaultNow(),
   updatedAt: timestamp('updatedAt').notNull().defaultNow(),
 })
+
+export const adminScope = pgTable('admin_scope', {
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  programId: text('program_id').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.userId, table.programId] })])
 
 export const session = pgTable('session', {
   id: text('id').primaryKey(),

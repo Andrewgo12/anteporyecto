@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { ArrowDownUp, ChevronLeft, ChevronRight, Download, Search } from 'lucide-react'
-import { EmptyState, StatusBadge } from '@/components/view-primitives'
+import { EmptyState, StatusBadge } from '@/app/componentes-generales/elementos-vista'
 
 type AdminDataTableProps = {
   columns: string[]
@@ -12,12 +12,13 @@ type AdminDataTableProps = {
   onRowEdit?: (row: string[]) => void
   onRowDelete?: (row: string[]) => void
   disabled?: boolean
+  isLoading?: boolean
 }
 
 const statusValues = new Set(['activo', 'activa', 'matriculado', 'exitoso', 'resuelta', 'pendiente', 'en revisión', 'en revision', 'inactivo', 'rechazado', 'ausente', 'borrador', 'mantenimiento', 'programado', 'programada', 'cerrado', 'cerrada', 'finalizada', 'aprobada', 'publicado', 'publicada', 'abierta', 'por revisar', 'respondida', 'en seguimiento', 'vencido', 'pausada'])
 const pageSize = 4
 
-export default function AdminDataTable({ columns, rows, rowActionLabel, onRowAction, onRowEdit, onRowDelete, disabled = false }: AdminDataTableProps) {
+export default function AdminDataTable({ columns, rows, rowActionLabel, onRowAction, onRowEdit, onRowDelete, disabled = false, isLoading = false }: AdminDataTableProps) {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('Todas')
   const [sortColumn, setSortColumn] = useState<number | null>(null)
@@ -125,7 +126,16 @@ export default function AdminDataTable({ columns, rows, rowActionLabel, onRowAct
             ))}
           </tbody>
         </table>
-        {visibleRows.length === 0 && <EmptyState title="No hay resultados" description="Prueba otra búsqueda o cambia el filtro seleccionado." />}
+        {visibleRows.length === 0 && (
+          <EmptyState
+            title={isLoading ? 'Consultando PostgreSQL' : rows.length === 0 ? 'Sin registros en PostgreSQL' : 'No hay resultados'}
+            description={isLoading
+              ? 'La tabla se actualizará cuando termine la consulta.'
+              : rows.length === 0
+                ? 'Los datos aparecerán aquí cuando se registren en el sistema.'
+                : 'Prueba otra búsqueda o cambia el filtro seleccionado.'}
+          />
+        )}
       </div>
       <div className="table-footer admin-table-footer">
         <span aria-live="polite">Mostrando {firstVisibleRow}–{lastVisibleRow} de {filteredRows.length} registros</span>
