@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
 import {
@@ -8,6 +8,7 @@ import {
   ExternalLink, GraduationCap, LogOut, Search, Settings2, ShieldCheck, Video, X,
 } from 'lucide-react'
 import AdminWorkspaceScreen, { AdminWorkspaceProvider } from '@/app/vistas/administrador/componentes-administrador/espacio-administrativo'
+import CommandPalette from '@/app/componentes-generales/busqueda-rapida'
 import { modulosAdministrativosAdicionales } from '@/app/vistas/administrador/componentes-administrador/modulos-administrativos-adicionales'
 import { roleLabel, type AppRole } from '@/lib/auth/roles'
 import QuestionBankScreen from '@/app/componentes-generales/banco-de-preguntas'
@@ -66,7 +67,21 @@ export default function PlatformPreview({
   }
   const [activeId, setActiveId] = useState(initialScreenId ?? homeScreen)
   const [search, setSearch] = useState('')
+  const [commandOpen, setCommandOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setCommandOpen(true)
+      }
+    }
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [])
+  const commandOptions = useMemo(() => screens
+    .filter((screen) => puedeAccederAVista(screen.id, role))
+    .map((screen) => ({ id: screen.id, label: screen.name, description: screen.route, category: screen.group })), [role])
   const visibleScreens = useMemo(
     () => screens.filter((screen) =>
       puedeAccederAVista(screen.id, role) &&
@@ -97,11 +112,12 @@ export default function PlatformPreview({
 
   return (
     <AdminWorkspaceProvider>
+    <CommandPalette open={commandOpen} options={commandOptions} onClose={() => setCommandOpen(false)} onChoose={choose} />
     <div className="platform-shell">
       <aside className="sidebar">
         <div className="brand"><div className="brand-mark"><Video size={19} strokeWidth={2.3} /></div><div><strong>aula<span>+</span></strong><small>UNIAJC · Sede Norte</small></div></div>
         <div className="role-caption">ESPACIO DE {role.toLocaleUpperCase('es')}</div>
-        <label className="screen-search"><Search size={15} /><input aria-label="Buscar vista" placeholder="Buscar pantalla..." value={search} onChange={(event) => setSearch(event.target.value)} /><kbd>⌘ K</kbd></label>
+        <div className="screen-search"><Search size={15} /><input aria-label="Buscar vista" placeholder="Buscar pantalla..." value={search} onChange={(event) => setSearch(event.target.value)} /><button type="button" className="search-shortcut" aria-label="Abrir búsqueda rápida" onClick={() => setCommandOpen(true)}><kbd>⌘ K</kbd></button></div>
         <nav className="screen-nav" aria-label={`Navegación de ${role}`}>
           {groups.map((group) => { const GroupIcon = iconFor(group); return <section className="nav-group" key={group}><div className="nav-heading"><GroupIcon size={14} />{group}<span>{visibleScreens.filter((item) => item.group === group).length}</span></div>{visibleScreens.filter((item) => item.group === group).map((item) => <button key={item.id} onClick={() => choose(item.id)} className={activeId === item.id ? 'screen-link active' : 'screen-link'}><span className="screen-code">{item.id}</span><span>{item.name}</span></button>)}</section> })}
           {visibleScreens.length === 0 && <p className="empty-search">No se encontraron pantallas.</p>}
